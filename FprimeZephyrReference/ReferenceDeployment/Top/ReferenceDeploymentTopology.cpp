@@ -55,7 +55,7 @@ void configureTopology() {
     if (status != Os::File::Status::OP_OK) {
         Fw::Logger::log("[ERROR] Failed to open GPIO pin\n");
     }
-
+    udp.configure("MyHotspot", "Password", "192.168.2.31", 50005);
     // Rate group driver needs a divisor list
     rateGroupDriver.configure(rateGroupDivisorsSet);
     // Rate groups require context arrays.

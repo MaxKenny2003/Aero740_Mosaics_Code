@@ -30,6 +30,7 @@ module ReferenceDeployment {
     instance touchReset
     instance gpioDriver
     instance led
+    instance udp
   # ----------------------------------------------------------------------
   # Pattern graph specifiers
   # ----------------------------------------------------------------------

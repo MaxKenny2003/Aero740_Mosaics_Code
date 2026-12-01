@@ -63,4 +63,6 @@ module ReferenceDeployment {
 
   instance touchReset: Zephyr.ZephyrTouchReset base id 0x10016000
 
+  instance udp: FprimeZephyrReference.Udp base id 0x10017000
+
 }
