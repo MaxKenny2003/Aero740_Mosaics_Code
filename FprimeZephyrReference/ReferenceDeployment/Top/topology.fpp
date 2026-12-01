@@ -31,6 +31,7 @@ module ReferenceDeployment {
     instance gpioDriver
     instance led
     instance udp
+    instance cam
   # ----------------------------------------------------------------------
   # Pattern graph specifiers
   # ----------------------------------------------------------------------

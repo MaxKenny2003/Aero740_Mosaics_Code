@@ -19,7 +19,7 @@ module ReferenceDeployment {
 
   module Default {
     constant QUEUE_SIZE = 10
-    constant STACK_SIZE = 5 * 1024 # Must match prj.conf thread stack size
+    constant STACK_SIZE = 6 * 1024 # Must match prj.conf thread stack size
   }
 
   # ----------------------------------------------------------------------
@@ -65,4 +65,5 @@ module ReferenceDeployment {
 
   instance udp: FprimeZephyrReference.Udp base id 0x10017000
 
+  instance cam: FprimeZephyrReference.CameraManager base id 0x10018000
 }

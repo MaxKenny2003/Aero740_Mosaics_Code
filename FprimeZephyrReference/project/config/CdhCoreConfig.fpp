@@ -11,9 +11,9 @@ module CdhCoreConfig {
     
 
     module StackSizes {
-        constant cmdDisp     = 5 * 1024 # Must match prj.conf thread stack size
-        constant events      = 5 * 1024 # Must match prj.conf thread stack size
-        constant tlmSend     = 5 * 1024 # Must match prj.conf thread stack size
+        constant cmdDisp     = 6 * 1024 # Must match prj.conf thread stack size
+        constant events      = 6 * 1024 # Must match prj.conf thread stack size
+        constant tlmSend     = 6 * 1024 # Must match prj.conf thread stack size
     }
 
     module Priorities {

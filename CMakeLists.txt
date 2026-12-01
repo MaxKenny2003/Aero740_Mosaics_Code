@@ -7,6 +7,11 @@ cmake_minimum_required(VERSION 3.24.2)
 # Only enable Zephyr package when not testing. F Prime unit tests run on Linux typically.
 if (NOT BUILD_TESTING)
     find_package(Zephyr HINTS "${CMAKE_CURRENT_LIST_DIR}/lib/zephyr-workspace")
+
+    zephyr_compile_definitions(
+        AIROC_WIFI_TX_PACKET_POOL_COUNT=6
+        AIROC_WIFI_RX_PACKET_POOL_COUNT=4
+    )
 endif()
 project(fprime-zephyr-reference C CXX)
 
