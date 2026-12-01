@@ -29,7 +29,7 @@ module ReferenceDeployment {
     instance nullPrmDb
     instance touchReset
     instance gpioDriver
-    #instance led
+    instance led
   # ----------------------------------------------------------------------
   # Pattern graph specifiers
   # ----------------------------------------------------------------------
@@ -96,7 +96,7 @@ module ReferenceDeployment {
     }
 
     connections ReferenceDeployment {
-      #led.gpioSet -> gpioDriver.gpioWrite
+      led.gpioSet -> gpioDriver.gpioWrite
     }
 
   }

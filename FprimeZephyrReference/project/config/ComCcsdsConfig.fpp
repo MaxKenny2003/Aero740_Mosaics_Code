@@ -8,8 +8,8 @@ module ComCcsdsConfig {
     }
     
     module StackSizes {
-        constant comQueue   = 8 * 1024 # Must match prj.conf thread stack size
-        constant aggregator = 8 * 1024 # Must match prj.conf thread stack size
+        constant comQueue   = 5 * 1024 # Must match prj.conf thread stack size
+        constant aggregator = 5 * 1024 # Must match prj.conf thread stack size
     }
 
     module Priorities {
@@ -26,8 +26,8 @@ module ComCcsdsConfig {
 
     # Queue configuration constants
     module QueueDepths {
-        constant events      = 20             
-        constant tlm         = 20           
+        constant events      = 8          
+        constant tlm         = 8           
         constant file        = 1            
     }
 
