@@ -65,5 +65,5 @@ module ReferenceDeployment {
 
   instance udp: FprimeZephyrReference.Udp base id 0x10017000
 
-  instance cam: FprimeZephyrReference.CameraManager base id 0x10018000
+  #instance cam: FprimeZephyrReference.CameraManager base id 0x10018000
 }

@@ -14,6 +14,7 @@
 #include <zephyr/net/wifi_mgmt.h>
 #include <zephyr/net/socket.h>
 #include <cstring>
+#include <zephyr/drivers/sensor.h>
 
 namespace FprimeZephyrReference {
 
@@ -30,18 +31,30 @@ class Udp final : public UdpComponentBase {
     //! Destroy Udp object
     ~Udp();
     
-
+    const struct device* m_tempDev = DEVICE_DT_GET(DT_ALIAS(die_temp0));
     bool connectWifi(const char* ssid, const char* psk);
     bool configure(const char* ssid, const char* psk, const char* ip, U16 port); 
     void send_data(U32 data);
 
   private:
+
+    void run_handler(FwIndexType portNum,  //!< The port number
+                      U32 context           //!< The call order
+                      ) override;
     // ----------------------------------------------------------------------
     // Handler implementations for typed input ports
-    // ----------------------------------------------------------------------
-    //! Handler implementation for data
-    void data_handler(FwIndexType portNum,  //!< The port number
-                      U32 num) override;
+    // ---------------------------------------------------------------------
+    void sendData_handler(FwIndexType portNum,  //!< The port number
+                          Fw::Buffer& fwBuffer  //!< The buffer
+                          ) override;
+
+    Drv::ByteStreamStatus packAndSend(const U8* data, FwSizeType size, U8 msgType);
+    static constexpr FwSizeType HEADER_SIZE = 7;   // type(1) + seq(2) + length(4)
+    static constexpr FwSizeType MAX_PACKET  = 1400;
+    U8  m_txMem[MAX_PACKET];
+    U16 m_seq = 0;
+    bool sendBytes(const U8* data, FwSizeType size, U8 msgType);
+
 
   private:
     // ----------------------------------------------------------------------

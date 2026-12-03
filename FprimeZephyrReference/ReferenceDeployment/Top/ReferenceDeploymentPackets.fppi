@@ -44,6 +44,7 @@ telemetry packets ReferenceDeploymentPackets {
     comDriver.RxAllocFailCount
     comDriver.TxBytes
     comDriver.TxDropCount
+    udp.DieTemp
   }
 
 

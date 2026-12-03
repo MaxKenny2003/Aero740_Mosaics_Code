@@ -1,7 +1,5 @@
 module FprimeZephyrReference {
     @ A basic Udp component
-
-    port UdpData(num: U32)
     passive component Udp {
 
         ##############################################################################
@@ -12,22 +10,19 @@ module FprimeZephyrReference {
         event sent_out_message(num: U32) severity activity high id 1 \
                 format "Udp sent out: {}"
 
-        sync input port data: UdpData
-        # @ Example async command
-        # async command COMMAND_NAME(param_name: U32)
 
-        # @ Example telemetry counter
-        # telemetry ExampleCounter: U64
+        # Send the data over Udp
+        sync input port sendData: Fw.BufferSend
 
-        # @ Example event
-        # event ExampleStateEvent(example_state: Fw.On) severity activity high id 0 format "State set to {}"
+        # Buffer stuff
+        output port toDriver: Drv.ByteStreamSend
+        output port bufferAllocate: Fw.BufferGet
+        output port bufferDeallocate: Fw.BufferSend
+        
 
-        # @ Example port: receiving calls from the rate group
-        # sync input port run: Svc.Sched
+        sync input port run: Svc.Sched
 
-        # @ Example parameter
-        # param PARAMETER_NAME: U32
-
+        telemetry DieTemp: F32 format "{.1f} C"
         ###############################################################################
         # Standard AC Ports: Required for Channels, Events, Commands, and Parameters  #
         ###############################################################################
@@ -40,5 +35,6 @@ module FprimeZephyrReference {
         @ Enables event handling
         import Fw.Event
 
+        telemetry port tlmOut
     }
 }

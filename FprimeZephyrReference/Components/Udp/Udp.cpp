@@ -33,6 +33,7 @@ Udp ::~Udp() {}
 // Handler implementations for typed input ports
 // ----------------------------------------------------------------------
 
+// Called by configure
 bool Udp::connectWifi(const char* ssid, const char* psk) {
     net_mgmt_init_event_callback(&wifi_cb, wifi_event_handler, NET_EVENT_WIFI_CONNECT_RESULT);
     net_mgmt_add_event_callback(&wifi_cb);
@@ -89,18 +90,104 @@ void Udp ::send_data(U32 data)
     }
 }
 
-void Udp ::data_handler(FwIndexType portNum, U32 num) {
-    // TODO
+Drv::ByteStreamStatus Udp::packAndSend(const U8* data, FwSizeType size, U8 msgType) {
+    if (HEADER_SIZE + size > MAX_PACKET) {
+        return Drv::ByteStreamStatus::OTHER_ERROR;   // too big: chunk it instead
+    }
+
+    const U16 seq = this->m_seq++;
+    const U32 len = static_cast<U32>(size);
+
+    U8* p = this->m_txMem;
+    p[0] = msgType;
+    p[1] = static_cast<U8>(seq >> 8);
+    p[2] = static_cast<U8>(seq & 0xFF);
+    p[3] = static_cast<U8>(len >> 24);
+    p[4] = static_cast<U8>(len >> 16);
+    p[5] = static_cast<U8>(len >> 8);
+    p[6] = static_cast<U8>(len & 0xFF);
+    memcpy(p + HEADER_SIZE, data, size);
+
+    Fw::Buffer buf(this->m_txMem, HEADER_SIZE + size);
+    return this->toDriver_out(0, buf);
 }
 
+void Udp::sendData_handler(FwIndexType portNum, Fw::Buffer& fwBuffer) {
+    // Pass msgType however you like; hardcoded here for simplicity
+    this->sendBytes(fwBuffer.getData(), fwBuffer.getSize(), 0);
+}
+
+bool Udp::sendBytes(const U8* data, FwSizeType size, U8 msgType) {
+    if (m_sock < 0) {
+        Fw::Logger::log("[Udp] send aborted: m_sock=%d\n", m_sock);
+        return false;
+    }
+    if (HEADER_SIZE + size > MAX_PACKET) {
+        Fw::Logger::log("[Udp] payload too large: %u\n", static_cast<unsigned>(size));
+        return false;   // or chunk it
+    }
+
+    const U16 seq = m_seq++;
+    const U32 len = static_cast<U32>(size);
+    U8* p = m_txMem;
+    p[0] = msgType;
+    p[1] = static_cast<U8>(seq >> 8);
+    p[2] = static_cast<U8>(seq & 0xFF);
+    p[3] = static_cast<U8>(len >> 24);
+    p[4] = static_cast<U8>(len >> 16);
+    p[5] = static_cast<U8>(len >> 8);
+    p[6] = static_cast<U8>(len & 0xFF);
+    memcpy(p + HEADER_SIZE, data, size);
+
+    int r = zsock_sendto(m_sock, m_txMem, HEADER_SIZE + size, 0,
+                         (struct sockaddr*)&m_dst, sizeof(m_dst));
+    if (r < 0) {
+        Fw::Logger::log("[Udp] zsock_sendto failed, errno=%d\n", errno);
+        return false;
+    }
+    this->log_ACTIVITY_HI_sent_out_message(static_cast<U32>(size));
+    return true;
+}
 // ----------------------------------------------------------------------
 // Handler implementations for commands
 // ----------------------------------------------------------------------
 
 void Udp ::testUdp_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, U32 any_num) {
-    // TODO
-    this->send_data(any_num);
-    this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
+    U8 raw[4] = {
+        static_cast<U8>(any_num >> 24),
+        static_cast<U8>(any_num >> 16),
+        static_cast<U8>(any_num >> 8),
+        static_cast<U8>(any_num & 0xFF)
+    };
+
+    bool ok = this->sendBytes(raw, sizeof(raw), 0);
+
+    this->cmdResponse_out(opCode, cmdSeq,
+        ok ? Fw::CmdResponse::OK : Fw::CmdResponse::EXECUTION_ERROR);
+}
+
+void Udp ::run_handler(FwIndexType portNum, U32 context) {
+    if (!device_is_ready(m_tempDev)) {
+        return;
+    }
+    struct sensor_value v;
+    if (sensor_sample_fetch(m_tempDev) == 0 &&
+        sensor_channel_get(m_tempDev, SENSOR_CHAN_DIE_TEMP, &v) == 0) {
+
+        const F32 temp = static_cast<F32>(sensor_value_to_double(&v));
+        this->tlmWrite_DieTemp(temp);
+
+        // Pack the F32's bits as big-endian bytes
+        U32 bits;
+        memcpy(&bits, &temp, sizeof(bits));
+        U8 raw[4] = {
+            static_cast<U8>(bits >> 24),
+            static_cast<U8>(bits >> 16),
+            static_cast<U8>(bits >> 8),
+            static_cast<U8>(bits & 0xFF)
+        };
+        this->sendBytes(raw, sizeof(raw), 2);   // type 2 = die temp
+    }
 }
 
 }  // namespace FprimeZephyrReference
