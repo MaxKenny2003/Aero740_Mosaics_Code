@@ -1,40 +1,37 @@
 module FprimeZephyrReference {
     @ Component for F Prime FSW framework.
-    passive component CameraManager {
+    active component CameraManager {
 
-        ##############################################################################
-        #### Uncomment the following examples to start customizing your component ####
-        ##############################################################################
+        @ Take a picture and send it over the image port
+        async command TakePicture()
 
-        # @ Example async command
-        # async command COMMAND_NAME(param_name: U32)
-        sync command TakePicture()
+        @ Emitted with the result of the last capture
+        event has_taken($state: Fw.On) \
+            severity activity high \
+            format "Photo taken: {}"
 
-        event has_taken(did_it: Fw.On) severity activity high \
-            format "Picture taken {}"
-        # @ Example telemetry counter
-        # telemetry ExampleCounter: U64
+        @ Capture or send failed
+        event CaptureFailed(stage: string size 40) \
+            severity warning high \
+            format "Camera capture failed at: {}"
 
-        # @ Example event
-        # event ExampleStateEvent(example_state: Fw.On) severity activity high id 0 format "State set to {}"
+        @ Image handed to the network component
+        event ImageSent(bytes: U32) \
+            severity activity high \
+            format "Image sent downstream: {} bytes"
 
-        # @ Example port: receiving calls from the rate group
-        # sync input port run: Svc.Sched
+        @ Image bytes out. Must be wired to a SYNC input port (see Udp.sendImage)
+        @ because the buffer is released as soon as this call returns.
+        output port imageOut: Fw.BufferSend
 
-        # @ Example parameter
-        # param PARAMETER_NAME: U32
-
-        ###############################################################################
-        # Standard AC Ports: Required for Channels, Events, Commands, and Parameters  #
-        ###############################################################################
-        @ Port for requesting the current time
+        # Standard ports
+        command recv port cmdIn
+        command reg port cmdRegOut
+        command resp port cmdResponseOut
+        event port logOut
+        text event port logTextOut
         time get port timeCaller
 
-        @ Enables command handling
-        import Fw.Command
-
-        @ Enables event handling
-        import Fw.Event
 
     }
 }

@@ -9,18 +9,22 @@
 namespace FprimeZephyrReference {
 
 namespace {
+
 K_SEM_DEFINE(wifi_sem, 0, 1);
+K_SEM_DEFINE(ipv4_sem, 0, 1);
 struct net_mgmt_event_callback wifi_cb;
+struct net_mgmt_event_callback ipv4_cb;
 int wifi_status = -1;
 
 void wifi_event_handler(struct net_mgmt_event_callback* cb, uint64_t event, struct net_if*) {
     if (event == NET_EVENT_WIFI_CONNECT_RESULT) {
         wifi_status = ((const struct wifi_status*)cb->info)->status;
         k_sem_give(&wifi_sem);
+    } else if (event == NET_EVENT_IPV4_ADDR_ADD) {
+        k_sem_give(&ipv4_sem);
     }
 }
 }
-
 // ----------------------------------------------------------------------
 // Component construction and destruction
 // ----------------------------------------------------------------------
@@ -35,8 +39,17 @@ Udp ::~Udp() {}
 
 // Called by configure
 bool Udp::connectWifi(const char* ssid, const char* psk) {
+    struct net_if* iface = net_if_get_default();
+    if (iface == nullptr) {
+        Fw::Logger::log("[Udp] No default network interface\n");
+        return false;
+    }
+
     net_mgmt_init_event_callback(&wifi_cb, wifi_event_handler, NET_EVENT_WIFI_CONNECT_RESULT);
     net_mgmt_add_event_callback(&wifi_cb);
+
+    net_mgmt_init_event_callback(&ipv4_cb, wifi_event_handler, NET_EVENT_IPV4_ADDR_ADD);
+    net_mgmt_add_event_callback(&ipv4_cb);
 
     struct wifi_connect_req_params p = {};
     p.ssid = (const uint8_t*)ssid;
@@ -47,13 +60,32 @@ bool Udp::connectWifi(const char* ssid, const char* psk) {
     p.band = WIFI_FREQ_BAND_2_4_GHZ;
     p.channel = WIFI_CHANNEL_ANY;
 
-    if (net_mgmt(NET_REQUEST_WIFI_CONNECT, net_if_get_default(), &p, sizeof(p)) != 0) {
+    if (net_mgmt(NET_REQUEST_WIFI_CONNECT, iface, &p, sizeof(p)) != 0) {
+        Fw::Logger::log("[Udp] NET_REQUEST_WIFI_CONNECT failed\n");
         return false;
     }
-    if (k_sem_take(&wifi_sem, K_SECONDS(15)) != 0) {
+    if (k_sem_take(&wifi_sem, K_SECONDS(15)) != 0 || wifi_status != 0) {
+        Fw::Logger::log("[Udp] Wi-Fi connect failed, status=%d\n", wifi_status);
         return false;
     }
-    return wifi_status == 0;
+
+    // Check if an IPv4 address is already assigned (e.g., static IP), otherwise wait for DHCP
+    if (net_if_ipv4_get_global_addr(iface, NET_ADDR_PREFERRED) == nullptr) {
+        if (k_sem_take(&ipv4_sem, K_SECONDS(15)) != 0) {
+            Fw::Logger::log("[Udp] Timed out waiting for IPv4 address\n");
+            return false;
+        }
+    }
+
+    // Log the assigned IPv4 address for easy verification
+    char addr_str[NET_IPV4_ADDR_LEN];
+    struct in_addr* addr = net_if_ipv4_get_global_addr(iface, NET_ADDR_PREFERRED);
+    if (addr != nullptr) {
+        net_addr_ntop(AF_INET, addr, addr_str, sizeof(addr_str));
+        Fw::Logger::log("[Udp] Assigned IPv4: %s\n", addr_str);
+    }
+
+    return true;
 }
 
 bool Udp::configure(const char* ssid, const char* psk, const char* ip, U16 port) {
@@ -188,6 +220,68 @@ void Udp ::run_handler(FwIndexType portNum, U32 context) {
         };
         this->sendBytes(raw, sizeof(raw), 2);   // type 2 = die temp
     }
+}
+
+void Udp::sendImage_handler(FwIndexType portNum, Fw::Buffer& fwBuffer) {
+    const U8* data = fwBuffer.getData();
+    const FwSizeType size = fwBuffer.getSize();
+
+    if (m_sock < 0 || data == nullptr || size == 0) {
+        Fw::Logger::log("[Udp] image send aborted\n");
+        return;
+    }
+
+    // Image packet payload: [imageId U16][chunkIdx U16][chunkCnt U16][jpeg bytes]
+    constexpr FwSizeType IMG_HDR = 6;
+    constexpr FwSizeType IMG_CHUNK_MAX = 256;   // stays under the MTU
+    FwSizeType chunk = MAX_PACKET - HEADER_SIZE - IMG_HDR;
+    if (chunk > IMG_CHUNK_MAX) chunk = IMG_CHUNK_MAX;
+
+    const U16 imageId = m_imageId++;
+    const U16 chunkCnt = static_cast<U16>((size + chunk - 1) / chunk);
+
+    for (U16 idx = 0; idx < chunkCnt; idx++) {
+        const FwSizeType off = static_cast<FwSizeType>(idx) * chunk;
+        const FwSizeType n = (size - off < chunk) ? (size - off) : chunk;
+        const U16 seq = m_seq++;
+        const U32 len = static_cast<U32>(IMG_HDR + n);
+
+        U8* p = m_txMem;
+        p[0] = 1;                                   // msgType 1 = image chunk
+        p[1] = static_cast<U8>(seq >> 8);
+        p[2] = static_cast<U8>(seq & 0xFF);
+        p[3] = static_cast<U8>(len >> 24);
+        p[4] = static_cast<U8>(len >> 16);
+        p[5] = static_cast<U8>(len >> 8);
+        p[6] = static_cast<U8>(len & 0xFF);
+        p[7]  = static_cast<U8>(imageId >> 8);
+        p[8]  = static_cast<U8>(imageId & 0xFF);
+        p[9]  = static_cast<U8>(idx >> 8);
+        p[10] = static_cast<U8>(idx & 0xFF);
+        p[11] = static_cast<U8>(chunkCnt >> 8);
+        p[12] = static_cast<U8>(chunkCnt & 0xFF);
+        memcpy(p + HEADER_SIZE + IMG_HDR, data + off, n);
+
+        int r = -1;
+        for (int attempt = 0; attempt < 5; attempt++) {
+            r = zsock_sendto(m_sock, m_txMem, HEADER_SIZE + IMG_HDR + n, 0,
+                             (struct sockaddr*)&m_dst, sizeof(m_dst));
+            if (r >= 0) break;
+            if (errno == ENOMEM || errno == ENOBUFS || errno == EAGAIN) {
+                k_msleep(10);                       // net buffers exhausted, back off
+            } else {
+                break;
+            }
+        }
+        if (r < 0) {
+            Fw::Logger::log("[Udp] image chunk %u failed, errno=%d\n", idx, errno);
+            this->log_WARNING_HI_ImageSendFailed(imageId, idx);
+            return;
+        }
+        k_msleep(2);                                // pace the burst
+    }
+
+    this->log_ACTIVITY_HI_ImageSent(imageId, static_cast<U32>(size), chunkCnt);
 }
 
 }  // namespace FprimeZephyrReference

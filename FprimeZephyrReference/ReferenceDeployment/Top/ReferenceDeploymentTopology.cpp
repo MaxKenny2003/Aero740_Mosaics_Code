@@ -55,10 +55,15 @@ void configureTopology() {
     if (status != Os::File::Status::OP_OK) {
         Fw::Logger::log("[ERROR] Failed to open GPIO pin\n");
     }
-    udp.configure("MyHotspot", "Password", "192.168.2.31", 50005);
+    // Internal testing
+    udp.configure("MyHotspot", "Password", "192.168.2.31", 60005);
+    // Hub 1 Testing
+    //udp.configure("cfl-5g", "Cubes2Space5G", "192.168.0.123", 60005);
+    // Hub 1 Hotspot
+    //udp.configure("PicoHotspot", "Cubes2SpacePico", "192.168.1.1", 60005);
     // Rate group driver needs a divisor list
     rateGroupDriver.configure(rateGroupDivisorsSet);
-    // Rate groups require context arrays.
+    // Rate groups require context arrays.1
     rateGroup10Hz.configure(rateGroup10HzContext, FW_NUM_ARRAY_ELEMENTS(rateGroup10HzContext));
     rateGroup1Hz.configure(rateGroup1HzContext, FW_NUM_ARRAY_ELEMENTS(rateGroup1HzContext));
 }

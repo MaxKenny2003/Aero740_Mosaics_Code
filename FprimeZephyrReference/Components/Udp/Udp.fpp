@@ -23,6 +23,18 @@ module FprimeZephyrReference {
         sync input port run: Svc.Sched
 
         telemetry DieTemp: F32 format "{.1f} C"
+
+        # Camera Stuff
+        @ Image bytes in. SYNC so the sender can free the buffer when the call returns
+        sync input port sendImage: Fw.BufferSend
+
+        event ImageSent(imageId: U16, bytes: U32, chunks: U16) \
+            severity activity high \
+            format "UDP image {} sent: {} bytes in {} packets"
+
+        event ImageSendFailed(imageId: U16, chunk: U16) \
+            severity warning high \
+            format "UDP image {} failed at packet {}"
         ###############################################################################
         # Standard AC Ports: Required for Channels, Events, Commands, and Parameters  #
         ###############################################################################

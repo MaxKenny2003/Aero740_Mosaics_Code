@@ -57,6 +57,8 @@ class Udp final : public UdpComponentBase {
 
 
   private:
+  void sendImage_handler(FwIndexType portNum, Fw::Buffer& fwBuffer) override;
+  U16 m_imageId = 0;
     // ----------------------------------------------------------------------
     // Handler implementations for commands
     // ----------------------------------------------------------------------

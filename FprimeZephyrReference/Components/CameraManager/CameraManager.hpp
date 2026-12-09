@@ -8,13 +8,9 @@
 #define FprimeZephyrReference_CameraManager_HPP
 
 #include "FprimeZephyrReference/Components/CameraManager/CameraManagerComponentAc.hpp"
-#include <zephyr/device.h>
-#include <zephyr/devicetree.h>
-#include <zephyr/drivers/uart.h>
-#include <zephyr/kernel.h>
-#include <zephyr/sys/printk.h>
-#include <zephyr/sys/byteorder.h>
-#include <zephyr/video/video.h>
+
+#include <errno.h>
+#include <zephyr/drivers/video.h>
 
 namespace FprimeZephyrReference {
 
@@ -30,14 +26,15 @@ class CameraManager final : public CameraManagerComponentBase {
 
     //! Destroy CameraManager object
     ~CameraManager();
-
-    int release_buffer(struct video_buffer *buffer);
+    int release_buffer(::video_buffer *buffer);
   private:
     // ----------------------------------------------------------------------
     // Handler implementations for commands
     // ----------------------------------------------------------------------
 
     //! Handler implementation for command TakePicture
+    //!
+    //! Take a picture and send it over the image port
     void TakePicture_cmdHandler(FwOpcodeType opCode,  //!< The opcode
                                 U32 cmdSeq            //!< The command sequence number
                                 ) override;
