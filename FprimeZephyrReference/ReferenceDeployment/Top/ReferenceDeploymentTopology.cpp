@@ -56,6 +56,11 @@ void configureTopology() {
         Fw::Logger::log("[ERROR] Failed to open GPIO pin\n");
     }
     // Internal testing
+    cam.configure();
+    if(!cam.configure())
+    {
+        Fw::Logger::log("Could not configure camera");
+    }
     udp.configure("MyHotspot", "Password", "192.168.2.31", 60005);
     // Hub 1 Testing
     //udp.configure("cfl-5g", "Cubes2Space5G", "192.168.0.123", 60005);

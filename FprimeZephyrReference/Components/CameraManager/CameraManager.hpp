@@ -27,11 +27,13 @@ class CameraManager final : public CameraManagerComponentBase {
     //! Destroy CameraManager object
     ~CameraManager();
     int release_buffer(::video_buffer *buffer);
+    bool configure();
   private:
     // ----------------------------------------------------------------------
     // Handler implementations for commands
     // ----------------------------------------------------------------------
-
+    struct video_format m_format{};
+    bool m_configured = false;
     //! Handler implementation for command TakePicture
     //!
     //! Take a picture and send it over the image port
